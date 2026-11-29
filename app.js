@@ -2818,12 +2818,19 @@ function setTaskViewDate(value) {
   window.TaskPlanner?.render();
 }
 
+function isTaskVisibleOnDate(task, date) {
+  if (!task.scheduledDate) return !task.archived;
+  if (task.scheduledDate === date) return true;
+  return date === toProductivityDateString() && task.scheduledDate < date &&
+    task.status !== "done" && !task.archived && !task.planned;
+}
+
 function getVisibleTasks(status) {
   const date = getTaskViewDate();
   const planned = currentPage === "today" ? (window.TaskPlanner?.eventsFor(date) || []).filter(task => task.planned) : [];
   return [...state.tasks, ...planned].filter((task) => {
     if (currentPage === "today") {
-      if (task.scheduledDate ? task.scheduledDate !== date : task.archived) return false;
+      if (!isTaskVisibleOnDate(task, date)) return false;
     } else {
       const archiveActive = currentPage === "tasks" && taskArchiveView;
       if (archiveActive !== Boolean(task.archived)) return false;
@@ -3749,7 +3756,8 @@ function renderSummaryProgress(selector, ratio) {
 }
 
 function renderSummary() {
-  const activeTasks = state.tasks.filter((task) => task.scheduledDate ? task.scheduledDate === toProductivityDateString() : !task.archived);
+  const today = toProductivityDateString();
+  const activeTasks = state.tasks.filter((task) => isTaskVisibleOnDate(task, today));
   const todoDone = activeTasks.filter((task) => task.status === "done").length;
   const scheduledHabits = state.habits.filter(isHabitScheduledToday);
   const habitDone = scheduledHabits.filter(isHabitCompleteToday).length;
