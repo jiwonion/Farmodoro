@@ -116,6 +116,8 @@
     const daysInMonth = new Date(Date.UTC(firstDate.getUTCFullYear(), firstDate.getUTCMonth() + 1, 0)).getUTCDate();
     const cells = Math.ceil((offset + daysInMonth) / 7) * 7;
     const daily = eventsFor(selected);
+    const booksOn = date => window.BookLog?.finishedOn(date) || [];
+    const dailyBooks = booksOn(selected);
     const pending = activeAuthUser && readIntent(activeAuthUser.id);
     root.innerHTML = `
       <div class="calendar-toolbar"><div class="calendar-month-controls">
@@ -126,14 +128,17 @@
       <div class="calendar-layout"><div class="calendar-month"><div class="calendar-weekdays">${['일','월','화','수','목','금','토'].map(day => `<span>${day}</span>`).join('')}</div>
       <div class="calendar-grid">${Array.from({ length: cells }, (_, i) => {
         const date = addDays(start, i), events = eventsFor(date), done = events.filter(event => event.status === 'done').length;
-        return `<button type="button" data-calendar-date="${date}" class="calendar-day ${date.startsWith(month) ? '' : 'outside'} ${date === now ? 'today' : ''}" aria-pressed="${selected === date}" aria-label="${date}, 할 일 ${events.length}개, 완료 ${done}개">
+        const finishedBooks = booksOn(date), taskSlots = Math.max(0, 2 - finishedBooks.length);
+        return `<button type="button" data-calendar-date="${date}" class="calendar-day ${date.startsWith(month) ? '' : 'outside'} ${date === now ? 'today' : ''}" aria-pressed="${selected === date}" aria-label="${date}, 할 일 ${events.length}개, 완료 ${done}개${finishedBooks.length ? `, 다 읽은 책 ${finishedBooks.length}권` : ''}">
           <span class="calendar-day-number">${Number(date.slice(-2))}</span>
-          ${events.slice(0, 2).map(event => `<span class="calendar-event ${event.planned ? 'planned' : event.status === 'done' ? 'done' : ''}" ${taskDragAttributes(event)}><span class="calendar-event-title">${escape(event.title)}</span></span>`).join('')}
-          ${events.length ? `<small>${events.length}개${events.length > 2 ? ` · +${events.length - 2}` : ''}</small>` : ''}</button>`;
+          ${finishedBooks.slice(0, 2).map(book => `<span class="calendar-event book-finished"><span class="calendar-event-title">📖 ${escape(book.title)}</span></span>`).join('')}
+          ${events.slice(0, taskSlots).map(event => `<span class="calendar-event ${event.planned ? 'planned' : event.status === 'done' ? 'done' : ''}" ${taskDragAttributes(event)}><span class="calendar-event-title">${escape(event.title)}</span></span>`).join('')}
+          ${events.length ? `<small>${events.length}개${events.length > taskSlots ? ` · +${events.length - taskSlots}` : ''}</small>` : ''}</button>`;
       }).join('')}</div></div>
       <section class="calendar-day-detail" aria-label="선택한 날짜의 할 일"><h3>${selected.replaceAll('-', '. ')}</h3>
+      ${dailyBooks.map(book => `<article class="calendar-agenda-item book-finished"><div><strong>📖 ${escape(book.title)}</strong><small>다 읽음${book.author ? ` · ${escape(book.author)}` : ''}${book.rating ? ` · ${'★'.repeat(book.rating)}` : ''}</small></div></article>`).join('')}
       ${daily.length ? daily.map(event => `<article class="calendar-agenda-item ${event.planned ? 'planned' : event.status === 'done' ? 'done' : ''}" ${taskDragAttributes(event)} ${!event.planned && productivitySchedulingAvailable ? `tabindex="0" aria-label="${escape(event.title)}, Alt와 방향키로 날짜 변경"` : ''}><div><strong>${escape(event.title)}</strong><small>${event.planned ? '반복 예정' : event.status === 'done' ? '완료' : '할 일'}${event.recurrenceId ? ' · 반복' : ''}</small></div>
-        ${!event.planned && productivitySchedulingAvailable ? '<span class="calendar-drag-handle" data-calendar-drag-handle aria-hidden="true">⠿</span>' : ''}</article>`).join('') : '<p class="calendar-empty">할 일 없음</p>'}
+        ${!event.planned && productivitySchedulingAvailable ? '<span class="calendar-drag-handle" data-calendar-drag-handle aria-hidden="true">⠿</span>' : ''}</article>`).join('') : (dailyBooks.length ? '' : '<p class="calendar-empty">할 일 없음</p>')}
       </section></div>
       <details class="recurring-manager"><summary>반복 할 일 관리 · ${rules.filter(rule => rule.active).length}개 사용 중</summary>
       ${rules.length ? rules.map(rule => `<div class="recurring-rule"><div><strong>${escape(rule.title)}</strong><small>${rule.frequency === 'daily' ? '매일' : rule.frequency === 'weekly' ? `요일별 · ${rule.weekdays.map(day => ['월','화','수','목','금','토','일'][day - 1]).join('·')}` : `매월 ${rule.month_day}일`} · ${rule.active ? '사용 중' : '중단됨'}</small></div><button type="button" data-recurring-toggle="${rule.id}" ${busy ? 'disabled' : ''}>${rule.active ? '반복 중단' : '다시 시작'}</button></div>`).join('') : '<p>반복 할 일 없음</p>'}</details>

@@ -56,6 +56,7 @@
     <link rel="stylesheet" href="./farm-v3.css?v=22" />
     <link rel="stylesheet" href="./focus-pomodoro.css?v=3" />
     <link rel="stylesheet" href="./task-planner.css?v=10" />
+    <link rel="stylesheet" href="./book-log.css?v=2" />
   </head>
   <body class="auth-gated">
     <div class="auth-boot" role="status" aria-label="로그인 상태 확인 중">
@@ -145,6 +146,12 @@
             </span>
             <span class="nav-label">습관</span>
             <span class="nav-index">03</span>
+          </a>
+          <a class="nav-item" href="#books" data-page="books">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H12v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H12v16h5.5a2.5 2.5 0 0 1 2.5 2.5z"/></svg>
+            </span>
+            <span class="nav-label">독서</span>
           </a>
           <a class="nav-item" href="#focus" data-page="focus">
             <span class="nav-icon" aria-hidden="true">
@@ -523,6 +530,11 @@
           <div class="page-section-slot" id="habitsPageSlot"></div>
         </section>
 
+        <section class="page-view" id="booksPage" data-view="books">
+          <header class="page-header"><div><h1>독서</h1></div></header>
+          <div id="bookLogRoot"></div>
+        </section>
+
         <section class="page-view" id="calendarPage" data-view="calendar">
           <header class="page-header"><div><h1>달력</h1></div></header>
           <div id="taskCalendarRoot"></div>
@@ -777,8 +789,9 @@
     <script defer src="./scenery-theme-presets.js?v=4"></script>
     <script defer src="./productivity-recovery.js?v=1"></script>
     <script defer src="./sync-diagnostics.js?v=1"></script>
-    <script defer src="./task-planner.js?v=12"></script>
-    <script defer src="./app.js?v=363"></script>
+    <script defer src="./task-planner.js?v=13"></script>
+    <script defer src="./book-log.js?v=2"></script>
+    <script defer src="./app.js?v=365"></script>
     <script defer src="./garden-art.js?v=10"></script>
     <script defer src="./scenery-creation-art.js?v=4"></script>
     <script defer src="./scenery-creations.js?v=11"></script>

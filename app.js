@@ -10,7 +10,7 @@ window.__farmodoroAppJsLoaded = true;
 const APP_VERSION = new URL(document.currentScript?.src ?? "", location.href)
   .searchParams.get("v") ?? "?";
 
-const APP_PAGES = ["today", "tasks", "calendar", "habits", "focus", "farm"];
+const APP_PAGES = ["today", "tasks", "calendar", "habits", "books", "focus", "farm"];
 const GROUP_COLOR_COUNT = 8;
 
 function applyWorkspaceTheme(theme) {
@@ -500,6 +500,7 @@ async function applyAuthSession(session) {
 
     window.SceneryCreations?.reset();
     window.FarmV3?.reset();
+    window.BookLog?.reset();
   }
   authGate.hidden = isSignedIn;
   document.body.classList.toggle("auth-gated", !isSignedIn);
@@ -536,6 +537,7 @@ async function applyAuthSession(session) {
     if (activeAuthUser?.id !== session.user.id) return;
     finishAuthResolution();
     logProductivityEvent("app_ready", { durationMs: Math.round(performance.now()) });
+    if (currentPage === "books" || currentPage === "calendar") void window.BookLog?.load(session.user);
     const farmLoad = needsFarmLoad
       ? new Promise(resolve => window.setTimeout(resolve, currentPage === "farm" ? 0 : 250))
         .then(() => activeAuthUser?.id === session.user.id ? loadFarmDataFromDatabase(session.user) : undefined)
@@ -7103,6 +7105,10 @@ async function refreshPageData(page = currentPage) {
       await loadTaskDataFromDatabase(user, { force: true });
     }
 
+    if (requestedPage === "books" || requestedPage === "calendar") {
+      await window.BookLog?.load(user, { force: true });
+    }
+
     if (requestedPage === "farm") {
       await farmActionChain;
       await farmWalletMutationChain;
@@ -7184,7 +7190,7 @@ function showPage(page) {
     link.classList.toggle("active", link.dataset.page === validPage);
   });
 
-  const titles = { today: "오늘", tasks: "할 일", calendar: "달력", habits: "습관", focus: "집중", farm: "내 농장" };
+  const titles = { today: "오늘", tasks: "할 일", calendar: "달력", habits: "습관", books: "독서", focus: "집중", farm: "내 농장" };
   document.title = `${titles[validPage]} · Farmodoro`;
   renderTasks();
   renderHabits();
@@ -7192,6 +7198,7 @@ function showPage(page) {
   updateFocusTarget();
   updateMiniFocusTimer();
   window.TaskPlanner?.render();
+  window.BookLog?.render();
   document.documentElement.classList.remove("app-initializing");
   if (pageChanged) void refreshPageData(validPage);
 }
