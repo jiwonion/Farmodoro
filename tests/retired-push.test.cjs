@@ -21,6 +21,8 @@ test('scheduled dispatch sends a due timer while leaving retired watering entrie
   const rows = [
     { id: 'timer', user_id: 'owner', kind: 'timer_end', title: 'Focus', body: 'Done', sent_at: null, fire_at: '2000-01-01' },
     { id: 'watering', user_id: 'owner', kind: 'plot_water_ready', title: 'Water', body: 'Ready', sent_at: null, fire_at: '2000-01-01' },
+    { id: 'tasks', user_id: 'owner', kind: 'task_reminder', title: 'Tasks', body: 'Left', sent_at: null, fire_at: '2000-01-01' },
+    { id: 'tomorrow', user_id: 'owner', kind: 'task_reminder', title: 'Later', body: 'Left', sent_at: null, fire_at: '9999-01-01' },
   ];
   const sent = [];
   const marked = [];
@@ -35,7 +37,12 @@ test('scheduled dispatch sends a due timer while leaving retired watering entrie
         lte(column, value) { filters.push(row => row[column] <= value); return this; },
         async limit(count) { return { data: rows.filter(row => filters.every(filter => filter(row))).slice(0, count), error: null }; },
         update() { return this; },
-        async in(column, ids) { assert.equal(column, 'id'); marked.push(...ids); return { error: null }; },
+        in(column, values) {
+          if (column === 'kind') { filters.push(row => values.includes(row.kind)); return this; }
+          assert.equal(column, 'id');
+          marked.push(...values);
+          return Promise.resolve({ error: null });
+        },
       };
     },
   };
@@ -50,7 +57,10 @@ test('scheduled dispatch sends a due timer while leaving retired watering entrie
   });
   const response = await handler({ headers: new Headers({ Authorization: 'Bearer test-secret' }) });
   assert.equal(response.status, 200);
-  assert.deepEqual(sent, [{ userId: 'owner', title: 'Focus', body: 'Done' }]);
-  assert.deepEqual(marked, ['timer']);
-  assert.equal((await response.json()).dispatched, 1);
+  assert.deepEqual(sent, [
+    { userId: 'owner', title: 'Focus', body: 'Done' },
+    { userId: 'owner', title: 'Tasks', body: 'Left' },
+  ]);
+  assert.deepEqual(marked, ['timer', 'tasks']);
+  assert.equal((await response.json()).dispatched, 2);
 });

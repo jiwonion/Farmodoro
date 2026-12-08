@@ -1,4 +1,4 @@
-const CACHE_VERSION = "farmodoro-v422";
+const CACHE_VERSION = "farmodoro-v423";
 const APP_CACHE = `${CACHE_VERSION}-app`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const APP_SHELL = [
@@ -30,7 +30,7 @@ const APP_SHELL = [
   "./productivity-recovery.js?v=1",
   "./sync-diagnostics.js?v=1",
   "./task-planner.js?v=12",
-  "./app.js?v=362",
+  "./app.js?v=363",
   "./garden-art.js?v=10",
   "./scenery-creation-art.js?v=4",
   "./scenery-creations.js?v=11",

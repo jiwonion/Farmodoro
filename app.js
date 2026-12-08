@@ -700,8 +700,8 @@ async function refreshPushNotificationSettingsUI() {
   const subscription = await getFarmPushSubscription();
   button.textContent = subscription ? "알림 끄기" : "알림 받기";
   status.textContent = subscription
-    ? "집중 종료 알림 사용 중"
-    : "집중 종료 알림 꺼짐";
+    ? "집중 종료 · 22시 남은 할 일 알림 사용 중"
+    : "집중 종료 · 22시 남은 할 일 알림 꺼짐";
 }
 
 async function enableFarmPushNotifications() {
