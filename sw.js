@@ -1,4 +1,4 @@
-const CACHE_VERSION = "farmodoro-v425";
+const CACHE_VERSION = "farmodoro-v426";
 const APP_CACHE = `${CACHE_VERSION}-app`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const APP_SHELL = [
@@ -7,14 +7,14 @@ const APP_SHELL = [
   "./privacy.html",
   "./public-pages.css?v=1",
   "./manifest.webmanifest",
-  "./styles.css?v=278",
+  "./styles.css?v=279",
   "./pixel-theme.css?v=195",
   "./pixel-layout.css?v=275",
   "./farm-scenery.css?v=302",
   "./workspace.css?v=10",
   "./workspace-controls.css?v=8",
   "./workspace-responsive.css?v=7",
-  "./workspace-forms.css?v=5",
+  "./workspace-forms.css?v=6",
   "./habit-tiers.css?v=12",
   "./farm-workspace.css?v=3",
   "./garden-shell.css?v=9",

@@ -4257,7 +4257,7 @@ a {
     grid-column: 1;
   }.quick-form .custom-group-select {
     grid-column: 1;
-  }.secondary-button {
+  }.quick-form .secondary-button {
     grid-column: 2;
     grid-row: 2;
   }

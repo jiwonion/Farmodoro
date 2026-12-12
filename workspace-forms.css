@@ -22,6 +22,57 @@ body #habitModal .habit-date-row label > span { margin-bottom: 8px; font-size: 1
 body #habitsPage #habitModal { margin-inline: auto; }
 body #habitModal #habitForm { max-width: none; }
 
+/* Confirmation dialogs keep their own spacing at every viewport size. */
+body :is(#habitResetModal, #habitDeleteModal, #taskDeleteModal) .delete-confirm-panel {
+  width: min(420px, 100%);
+  max-width: calc(100vw - 32px);
+  min-width: 0;
+  padding: 24px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border: 1px solid var(--line) !important;
+  border-radius: 16px !important;
+}
+body .delete-confirm-panel .delete-confirm-icon {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 16px;
+  border: 0;
+  background: var(--control-danger-soft);
+  color: var(--control-danger);
+  box-shadow: none;
+}
+body .habit-modal .delete-confirm-panel .section-kicker {
+  color: var(--muted) !important;
+  font-size: 10px;
+}
+body .habit-modal .delete-confirm-panel h2 {
+  margin: 6px 0 14px;
+  font-size: 22px;
+  line-height: 1.35;
+}
+body .delete-confirm-panel > p {
+  font-size: 14px;
+  line-height: 1.7;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+body #habitResetDescription { display: grid; gap: 8px; }
+body .delete-confirm-panel .delete-confirm-actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  margin-top: 24px;
+}
+body :is(#habitResetModal, #habitDeleteModal, #taskDeleteModal) .delete-confirm-actions > button {
+  grid-area: auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
 html.list-share-open, body.list-share-open { overflow: hidden; }
 body .list-share-modal {
   position: fixed; inset: 0; z-index: 9500; display: grid; place-items: center;
