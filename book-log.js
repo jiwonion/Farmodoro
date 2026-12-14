@@ -1,7 +1,8 @@
 // "나의 도서관" reading log page (#books). Books live in public.reading_books
-// (migrations 110/111) behind get_my_books / save_my_book / delete_my_book /
-// restore_my_book. Titles, authors, memos and cover links are encrypted
-// server-side. Removing a book only hides it (deleted_at); nothing is erased.
+// (migrations 110-112) behind get_my_books / save_my_book / delete_my_book /
+// restore_my_book / purge_my_book. Titles, authors, memos and cover links are
+// encrypted server-side. Taking a book off the shelf only hides it
+// (deleted_at); a hidden book can then be erased for good (purge).
 (() => {
   const STATUS = { reading: '읽는 중', finished: '다 읽음', want: '읽고 싶음' };
   const SHELVES = [
@@ -11,7 +12,7 @@
   ];
   let books = [], loadedFor = null, loading = null, unavailable = false;
   let formOpen = false, editingId = null, saving = false, freshForm = false;
-  let openId = null, confirmingRemove = false;
+  let openId = null, confirmingRemove = false, confirmingPurgeId = null;
   const brokenCovers = new Set();
   const escape = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[ch]));
   const root = () => document.getElementById('bookLogRoot');
@@ -62,7 +63,7 @@
   }
 
   function reset() {
-    books = []; loadedFor = null; formOpen = false; editingId = null; openId = null; confirmingRemove = false; unavailable = false;
+    books = []; loadedFor = null; formOpen = false; editingId = null; openId = null; confirmingRemove = false; confirmingPurgeId = null; unavailable = false;
     brokenCovers.clear();
     render();
   }
@@ -175,6 +176,18 @@
       </section>`;
   }
 
+  function hiddenItemHtml(book) {
+    const id = escape(book.id);
+    const actions = confirmingPurgeId === book.id
+      ? `<p class="book-remove-note">영구 삭제하면 이 책의 기록이 모두 지워지고 되돌릴 수 없어요.</p>
+         <button type="button" class="secondary-button" data-book-purge-cancel>취소</button>
+         <button type="button" class="book-danger" data-book-purge-confirm="${id}">영구 삭제</button>`
+      : `<button type="button" class="secondary-button" data-book-purge="${id}">영구 삭제</button>
+         <button type="button" class="secondary-button" data-book-restore="${id}">다시 꽂기</button>`;
+    return `<div class="book-hidden-item"><div><strong>${escape(book.title)}</strong>${book.author ? `<small>${escape(book.author)}</small>` : ''}</div>
+      <div class="book-hidden-actions">${actions}</div></div>`;
+  }
+
   function render() {
     const container = root();
     if (!container || !isActive()) return;
@@ -185,6 +198,8 @@
     const shown = visibleBooks(), hidden = books.filter(book => book.deleted_at);
     const year = today().slice(0, 4);
     const finishedThisYear = shown.filter(book => book.status === 'finished' && (book.finished_on || '').startsWith(year)).length;
+    const hiddenListOpen = !!container.querySelector('.book-hidden-list')?.open;
+    if (confirmingPurgeId && !hidden.some(book => book.id === confirmingPurgeId)) confirmingPurgeId = null;
     const keptForm = formOpen && !freshForm ? container.querySelector('#bookForm') : null;
     const focused = keptForm?.contains(document.activeElement) ? document.activeElement : null;
     freshForm = false;
@@ -201,10 +216,9 @@
       </div>
       ${formOpen ? formHtml() : ''}
       ${loading && !books.length ? '<p class="bookshelf-empty">불러오는 중…</p>' : `<div class="library">${SHELVES.map(shelfHtml).join('')}</div>`}
-      ${hidden.length ? `<details class="book-hidden-list">
+      ${hidden.length ? `<details class="book-hidden-list"${hiddenListOpen ? ' open' : ''}>
         <summary>책장에서 뺀 책 ${hidden.length}권</summary>
-        ${hidden.map(book => `<div class="book-hidden-item"><div><strong>${escape(book.title)}</strong>${book.author ? `<small>${escape(book.author)}</small>` : ''}</div>
-          <button type="button" class="secondary-button" data-book-restore="${escape(book.id)}">다시 꽂기</button></div>`).join('')}
+        ${hidden.map(hiddenItemHtml).join('')}
       </details>` : ''}
       ${openBook ? detailHtml(openBook) : ''}`;
     if (keptForm) {
@@ -304,6 +318,27 @@
     }
   }
 
+  async function purge(id) {
+    if (!activeAuthUser) return;
+    const userId = activeAuthUser.id, index = books.findIndex(item => item.id === id);
+    if (index < 0 || !books[index].deleted_at) return;
+    const [book] = books.splice(index, 1);
+    confirmingPurgeId = null;
+    render();
+    window.TaskPlanner?.render();
+    try {
+      const { error } = await supabaseClient.rpc('purge_my_book', { p_id: id });
+      if (error) throw error;
+      if (activeAuthUser?.id === userId) showToast('영구 삭제했어요');
+    } catch {
+      if (activeAuthUser?.id !== userId) return;
+      books.splice(Math.min(index, books.length), 0, book);
+      render();
+      window.TaskPlanner?.render();
+      showToast('영구 삭제 실패');
+    }
+  }
+
   document.addEventListener('click', event => {
     const container = event.target.closest('#bookLogRoot');
     if (!container) return;
@@ -318,6 +353,11 @@
     if (event.target.closest('[data-book-remove-cancel]')) { confirmingRemove = false; render(); return; }
     const confirmRemove = event.target.closest('[data-book-remove-confirm]');
     if (confirmRemove) { void setHidden(confirmRemove.dataset.bookRemoveConfirm, true); return; }
+    const purgeAsk = event.target.closest('[data-book-purge]');
+    if (purgeAsk) { confirmingPurgeId = purgeAsk.dataset.bookPurge; render(); return; }
+    if (event.target.closest('[data-book-purge-cancel]')) { confirmingPurgeId = null; render(); return; }
+    const purgeConfirm = event.target.closest('[data-book-purge-confirm]');
+    if (purgeConfirm) { void purge(purgeConfirm.dataset.bookPurgeConfirm); return; }
     const restore = event.target.closest('[data-book-restore]');
     if (restore) { void setHidden(restore.dataset.bookRestore, false); return; }
     if (event.target.closest('[data-book-rating-clear]')) {

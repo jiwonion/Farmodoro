@@ -37,6 +37,11 @@ const fakeSupabase = `<script>
         if (book) book.deleted_at = name === 'delete_my_book' ? new Date().toISOString() : null;
         return { data: null, error: null };
       }
+      // Like migration 112: only a hidden book can be erased.
+      if (name === 'purge_my_book') {
+        window.__books = window.__books.filter(item => !(item.id === args.p_id && item.deleted_at));
+        return { data: null, error: null };
+      }
       return { data: null, error: { code: 'PGRST202' } };
     },
     channel: () => ({ on() { return this; }, subscribe() { return this; } }),
@@ -205,6 +210,24 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   await pause(200);
   assert.equal(await evaluate(`window.__books.find(b => b.id === '${cosmosId}').deleted_at`), null);
   assert.equal(await evaluate("document.querySelectorAll('.shelf-book').length"), 3);
+
+  // A hidden book can be erased for good, after a confirm step.
+  await evaluate(`document.querySelector('[data-book-open="${cosmosId}"]').click()`);
+  await evaluate(`document.querySelector('[data-book-remove="${cosmosId}"]').click()`);
+  await evaluate(`document.querySelector('[data-book-remove-confirm="${cosmosId}"]').click()`);
+  await pause(200);
+  await evaluate("document.querySelector('.book-hidden-list').open = true");
+  await evaluate(`document.querySelector('[data-book-purge="${cosmosId}"]').click()`);
+  assert.equal(await evaluate("document.querySelector('.book-hidden-list').open"), true, "the list stays open while confirming");
+  await shot("book-purge-confirm.png");
+  await evaluate("document.querySelector('[data-book-purge-cancel]').click()");
+  assert.equal(await evaluate("window.__books.length"), 3, "cancel keeps the record");
+  await evaluate(`document.querySelector('[data-book-purge="${cosmosId}"]').click()`);
+  await evaluate(`document.querySelector('[data-book-purge-confirm="${cosmosId}"]').click()`);
+  await pause(200);
+  assert.equal(await evaluate("window.__books.length"), 2, "purge erases the record");
+  assert.equal(await evaluate("!!document.querySelector('.book-hidden-list')"), false);
+  assert.equal(await evaluate("document.querySelectorAll('.shelf-book').length"), 2);
 
   // The finish date shows on the calendar.
   const finishedOn = await evaluate("window.__books.find(b => b.title === '데미안').finished_on");

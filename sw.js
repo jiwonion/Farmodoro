@@ -1,4 +1,4 @@
-const CACHE_VERSION = "farmodoro-v426";
+const CACHE_VERSION = "farmodoro-v427";
 const APP_CACHE = `${CACHE_VERSION}-app`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const APP_SHELL = [
@@ -24,14 +24,14 @@ const APP_SHELL = [
   "./farm-v3.css?v=22",
   "./focus-pomodoro.css?v=3",
   "./task-planner.css?v=10",
-  "./book-log.css?v=2",
+  "./book-log.css?v=3",
   "./supabase-config.js",
   "./mobile-orientation.js?v=1",
   "./scenery-theme-presets.js?v=4",
   "./productivity-recovery.js?v=1",
   "./sync-diagnostics.js?v=1",
   "./task-planner.js?v=13",
-  "./book-log.js?v=2",
+  "./book-log.js?v=3",
   "./app.js?v=365",
   "./garden-art.js?v=10",
   "./scenery-creation-art.js?v=4",

@@ -80,6 +80,8 @@
 .book-hidden-list summary { cursor: pointer; color: var(--muted); font-size: .9375rem; }
 .book-hidden-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .book-hidden-item:last-child { border-bottom: 0; }
+.book-hidden-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; max-width: 60%; }
+.book-hidden-actions .book-remove-note { text-align: right; }
 .book-hidden-item small { display: block; margin-top: 4px; color: var(--muted); font-size: .8125rem; }
 
 /* Detail dialog */
