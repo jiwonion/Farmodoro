@@ -120,7 +120,8 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   await pause(100);
 
   assert.equal(await evaluate("document.querySelector('#booksPage').classList.contains('active')"), true, "books page is not shown");
-  assert.equal(await evaluate("document.querySelector('[data-page=\"books\"]').classList.contains('active')"), true, "books nav item is not active");
+  assert.equal(await evaluate("document.querySelector('.page-subnav:not([hidden]) [data-page=\"books\"]').classList.contains('active')"), true, "books tab is not active");
+  assert.equal(await evaluate("document.querySelector('.main-nav [data-page=\"habits\"]').classList.contains('active')"), true, "records menu is not active");
   assert.equal(await evaluate("document.querySelectorAll('.bookshelf').length"), 3, "three empty shelves");
   assert.equal(await evaluate("document.querySelectorAll('.shelf-book').length"), 0);
   const origin = `http://127.0.0.1:${server.address().port}`;

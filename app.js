@@ -671,51 +671,69 @@ function urlBase64ToUint8Array(base64String) {
 }
 
 function isFarmPushSupported() {
-  return "serviceWorker" in navigator && "PushManager" in window;
+  return typeof Notification !== "undefined" && "serviceWorker" in navigator && "PushManager" in window;
 }
 
-async function getFarmPushSubscription() {
-  if (!isFarmPushSupported()) return null;
-  const registration = await navigator.serviceWorker.ready;
-  return registration.pushManager.getSubscription();
-}
+let farmPushRegistration = null;
+let farmPushSubscription = null;
+let farmPushSettingsBusy = false;
 
 async function refreshPushNotificationSettingsUI() {
   const button = document.querySelector("#togglePushNotifications");
   const status = document.querySelector("#pushSettingsStatus");
-  if (!button || !status) return;
+  if (!button || !status || farmPushSettingsBusy) return;
 
+  farmPushRegistration = null;
+  farmPushSubscription = null;
+  button.disabled = true;
   if (!isFarmPushSupported()) {
-    button.disabled = true;
     button.textContent = "이 기기에서는 지원 안 함";
-    status.textContent = "알림 미지원 브라우저";
-    return;
-  }
-  if (typeof Notification !== "undefined" && Notification.permission === "denied") {
-    button.disabled = true;
-    button.textContent = "브라우저에서 차단됨";
-    status.textContent = "알림 권한 차단됨";
+    status.textContent = "아이폰은 iOS 16.4 이상에서 홈 화면 앱으로 실행해 주세요. 다른 기기는 알림을 지원하는 브라우저가 필요합니다.";
     return;
   }
 
-  button.disabled = false;
-  const subscription = await getFarmPushSubscription();
-  button.textContent = subscription ? "알림 끄기" : "알림 받기";
-  status.textContent = subscription
-    ? "집중 종료 · 22시 남은 할 일 알림 사용 중"
-    : "집중 종료 · 22시 남은 할 일 알림 꺼짐";
-}
-
-async function enableFarmPushNotifications() {
-  if (!supabaseClient || !activeAuthUser) return;
+  farmPushSettingsBusy = true;
+  button.textContent = "알림 상태 확인 중";
   try {
-    const permission = await Notification.requestPermission();
-    if (permission !== "granted") {
-      showToast("알림 권한 필요");
+    if (Notification.permission === "denied") {
+      button.textContent = "권한 다시 확인";
+      status.textContent = "알림 권한 차단됨 · 휴대폰 설정에서 Farmodoro의 앱 알림 또는 브라우저의 사이트 알림을 허용해 주세요.";
       return;
     }
-    const registration = await navigator.serviceWorker.ready;
-    const subscription = await registration.pushManager.subscribe({
+
+    const registration = await navigator.serviceWorker.getRegistration();
+    if (!registration?.active) {
+      button.textContent = "다시 확인";
+      status.textContent = "알림 서비스 준비 중 · 인터넷 연결 후 다시 확인해 주세요.";
+      return;
+    }
+
+    const subscription = await registration.pushManager.getSubscription();
+    farmPushRegistration = registration;
+    farmPushSubscription = Notification.permission === "granted" ? subscription : null;
+    button.textContent = farmPushSubscription ? "알림 끄기" : "알림 받기";
+    status.textContent = farmPushSubscription
+      ? "집중 종료 · 22시 남은 할 일 알림 사용 중"
+      : Notification.permission === "granted"
+        ? "집중 종료 · 22시 남은 할 일 알림 꺼짐"
+        : "알림 권한 필요 · 알림 받기를 눌러 허용해 주세요.";
+  } catch (error) {
+    console.warn("Farmodoro push settings check failed", error);
+    button.textContent = "다시 확인";
+    status.textContent = "알림 상태 확인 실패 · 다시 시도해 주세요.";
+  } finally {
+    farmPushSettingsBusy = false;
+    button.disabled = false;
+  }
+}
+
+async function enableFarmPushNotifications(registration) {
+  if (!supabaseClient || !activeAuthUser) return;
+  let subscription;
+  try {
+    // subscribe() also requests notification permission. Call it directly from
+    // the button's user gesture, using the registration loaded in settings.
+    subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
     });
@@ -726,29 +744,59 @@ async function enableFarmPushNotifications() {
       p_auth: json.keys?.auth,
     });
     if (error) throw error;
-    showToast("휴대폰 알림을 켰어");
+    showToast("휴대폰 알림 켜짐");
   } catch (error) {
+    // A browser subscription without its server registration cannot receive pushes.
+    if (subscription) {
+      try {
+        await subscription.unsubscribe();
+      } catch (cleanupError) {
+        console.warn("Farmodoro push subscription cleanup failed", cleanupError);
+      }
+    }
+    if (Notification.permission === "denied" || error?.name === "NotAllowedError") {
+      showToast("알림 권한을 허용해 주세요");
+      return;
+    }
     console.error("Farmodoro push subscribe failed", error);
     showToast("알림 켜기 실패");
   }
-  await refreshPushNotificationSettingsUI();
 }
 
-async function disableFarmPushNotifications() {
+async function disableFarmPushNotifications(subscription) {
   try {
-    const subscription = await getFarmPushSubscription();
     if (subscription) {
       if (supabaseClient) {
         await supabaseClient.rpc("delete_my_push_subscription", { p_endpoint: subscription.endpoint });
       }
       await subscription.unsubscribe();
     }
-    showToast("휴대폰 알림을 껐어");
+    showToast("휴대폰 알림 꺼짐");
   } catch (error) {
     console.error("Farmodoro push unsubscribe failed", error);
     showToast("알림 끄기 실패");
   }
-  await refreshPushNotificationSettingsUI();
+}
+
+async function toggleFarmPushNotifications() {
+  if (farmPushSettingsBusy || !isFarmPushSupported()) return;
+  if (!farmPushRegistration || Notification.permission === "denied") {
+    await refreshPushNotificationSettingsUI();
+    return;
+  }
+
+  farmPushSettingsBusy = true;
+  document.querySelector("#togglePushNotifications").disabled = true;
+  try {
+    if (farmPushSubscription && Notification.permission === "granted") {
+      await disableFarmPushNotifications(farmPushSubscription);
+    } else {
+      await enableFarmPushNotifications(farmPushRegistration);
+    }
+  } finally {
+    farmPushSettingsBusy = false;
+    await refreshPushNotificationSettingsUI();
+  }
 }
 
 // Schedules/cancels a future push (timer end, watering ready) via
@@ -850,17 +898,17 @@ profileDisplayNameInput.addEventListener("input", () => {
   if (!previewImage) setSettingsAvatarPreview("");
 });
 
-document.querySelector("#togglePushNotifications").addEventListener("click", async () => {
-  const button = document.querySelector("#togglePushNotifications");
-  button.disabled = true;
-  try {
-    const subscription = await getFarmPushSubscription();
-    if (subscription) await disableFarmPushNotifications();
-    else await enableFarmPushNotifications();
-  } finally {
-    await refreshPushNotificationSettingsUI();
+document.querySelector("#togglePushNotifications").addEventListener("click", toggleFarmPushNotifications);
+
+function refreshVisiblePushSettings() {
+  if (document.visibilityState === "visible" && !userSettingsModal.classList.contains("hidden")) {
+    void refreshPushNotificationSettingsUI();
   }
-});
+}
+
+document.addEventListener("visibilitychange", refreshVisiblePushSettings);
+window.addEventListener("focus", refreshVisiblePushSettings);
+navigator.serviceWorker?.addEventListener("controllerchange", refreshVisiblePushSettings);
 
 copyFarmCodeButton.addEventListener("click", async () => {
   const farmCode = currentProfile?.farm_code;
@@ -7187,7 +7235,14 @@ function showPage(page) {
   });
 
   document.querySelectorAll("[data-page]").forEach((link) => {
-    link.classList.toggle("active", link.dataset.page === validPage);
+    const active = (link.dataset.pages || link.dataset.page).split(" ").includes(validPage);
+    link.classList.toggle("active", active);
+    if (active) link.setAttribute("aria-current", link.dataset.page === validPage ? "page" : "true");
+    else link.removeAttribute("aria-current");
+  });
+
+  document.querySelectorAll(".page-subnav").forEach((nav) => {
+    nav.hidden = !nav.querySelector("[data-page].active");
   });
 
   const titles = { today: "오늘", tasks: "할 일", calendar: "달력", habits: "습관", books: "독서", focus: "집중", farm: "내 농장" };
@@ -7205,6 +7260,14 @@ function showPage(page) {
 
 window.addEventListener("hashchange", () => {
   showPage(location.hash.slice(1));
+});
+
+document.querySelectorAll(".main-nav [data-pages]").forEach((link) => {
+  link.addEventListener("click", (event) => {
+    if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+      window.scrollTo(0, 0);
+    }
+  });
 });
 
 window.addEventListener("focus", () => {

@@ -1,3 +1,51 @@
+body .page-subnav:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--line);
+}
+body .page-subnav > a {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 42px;
+  padding: 8px 14px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 550;
+  white-space: nowrap;
+  text-decoration: none;
+}
+body .page-subnav > a:hover,
+body .page-subnav > a.active {
+  color: var(--pixel-accent);
+  background: var(--pixel-soft);
+}
+body .page-subnav > a.active {
+  border-bottom-color: var(--pixel-accent);
+  font-weight: 650;
+}
+body .page-subnav > a:focus-visible {
+  outline: 2px solid var(--pixel-accent);
+  outline-offset: -2px;
+}
+@media (max-width: 700px) {
+  body .page-subnav:not([hidden]) {
+    gap: 4px;
+    margin-right: 60px;
+    margin-bottom: 16px;
+  }
+  body .page-subnav > a {
+    padding-inline: 10px;
+    min-height: 44px;
+    font-size: 13px;
+  }
+  :root[data-theme] body #tasksPage.active .task-page-tools {
+    padding-top: 0;
+  }
+}
 @font-face {
   font-family: "Pretendard Variable";
   src: url('./assets/fonts/PretendardVariable.woff2') format('woff2');

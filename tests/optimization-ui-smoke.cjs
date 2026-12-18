@@ -120,7 +120,7 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
   await call('Runtime.enable');
   await call('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/` });
   await settle('document.readyState === "complete" && !!window.TaskPlanner');
-  assert.deepEqual(await evaluate('[...document.querySelectorAll(".main-nav [data-page]")].slice(0,3).map(link=>link.dataset.page)'),['today','calendar','tasks']);
+  assert.deepEqual(await evaluate('[...document.querySelectorAll(".main-nav [data-page]")].map(link=>link.dataset.page)'),['today','habits','focus','farm']);
   await evaluate('document.documentElement.className="";await prepareGoogleSignIn()');
   assert.equal(await evaluate('!!fixtureGoogleSignIn.client_id && /^[a-f0-9]{64}$/.test(fixtureGoogleSignIn.nonce)'),true);
   await evaluate('fixtureGoogleSignIn.callback({credential:"fixture-google-id-token"})');

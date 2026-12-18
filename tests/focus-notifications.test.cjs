@@ -120,3 +120,121 @@ test("a failed native popup leaves the completion banner and scheduled-push canc
   assert.equal(effects.notifications.length, 0);
   assert.equal(effects.warnings.length, 1);
 });
+
+function setupPushSettings({ permission = "default", supported = true, active = true, denyPrompt = false, saveFails = false } = {}) {
+  const button = {};
+  const status = {};
+  const notification = { permission };
+  const calls = { subscribe: 0, unsubscribe: 0, rpc: [], toasts: [] };
+  let subscription = null;
+  const deviceSubscription = {
+    endpoint: "https://push.example/device",
+    toJSON() { return { endpoint: this.endpoint, keys: { p256dh: "public", auth: "auth" } }; },
+    async unsubscribe() { calls.unsubscribe++; subscription = null; return true; },
+  };
+  const registration = {
+    active: active ? {} : null,
+    pushManager: {
+      async getSubscription() { return subscription; },
+      async subscribe(options) {
+        calls.subscribe++;
+        assert.equal(options.userVisibleOnly, true);
+        notification.permission = denyPrompt ? "denied" : "granted";
+        if (denyPrompt) throw new DOMException("Permission denied", "NotAllowedError");
+        subscription = deviceSubscription;
+        return subscription;
+      },
+    },
+  };
+  const ctx = vm.createContext({
+    console: { error() {}, warn() {} },
+    ...(supported ? { Notification: notification } : {}),
+    navigator: { serviceWorker: { getRegistration: async () => registration } },
+    window: { PushManager: function PushManager() {} },
+    document: { querySelector: selector => selector === "#togglePushNotifications" ? button : status },
+    activeAuthUser: { id: "owner" },
+    supabaseClient: {
+      async rpc(name, args) {
+        calls.rpc.push([name, plain(args)]);
+        return { error: saveFails && name === "save_my_push_subscription" ? new Error("offline") : null };
+      },
+    },
+    VAPID_PUBLIC_KEY: "BA",
+    atob,
+    showToast: message => calls.toasts.push(message),
+  });
+  vm.runInContext(source.slice(source.indexOf("function urlBase64ToUint8Array("), source.indexOf("// Schedules/cancels a future push")), ctx);
+  return { ctx, button, status, notification, registration, calls };
+}
+
+test("the mobile settings button subscribes in the same user gesture and saves the granted subscription", async () => {
+  const { ctx, button, status, calls } = setupPushSettings();
+  await ctx.refreshPushNotificationSettingsUI();
+  assert.equal(button.disabled, false);
+  assert.match(status.textContent, /알림 권한 필요/);
+  const click = ctx.toggleFarmPushNotifications();
+  assert.equal(calls.subscribe, 1, "subscribe must start before yielding from the click handler");
+  await ctx.toggleFarmPushNotifications();
+  await click;
+  assert.equal(calls.subscribe, 1);
+  assert.deepEqual(calls.rpc, [["save_my_push_subscription", {
+    p_endpoint: "https://push.example/device", p_p256dh: "public", p_auth: "auth",
+  }]]);
+  assert.equal(button.textContent, "알림 끄기");
+  await ctx.toggleFarmPushNotifications();
+  assert.equal(calls.unsubscribe, 1);
+  assert.equal(calls.rpc[1][0], "delete_my_push_subscription");
+  assert.equal(button.textContent, "알림 받기");
+});
+
+test("denied permission displays instructions and can be checked again after device settings change", async () => {
+  const { ctx, button, status, notification, calls } = setupPushSettings({ permission: "denied" });
+  await ctx.refreshPushNotificationSettingsUI();
+  assert.equal(button.disabled, false);
+  assert.equal(button.textContent, "권한 다시 확인");
+  assert.match(status.textContent, /차단됨/);
+  await ctx.toggleFarmPushNotifications();
+  assert.equal(calls.subscribe, 0);
+  notification.permission = "granted";
+  await ctx.toggleFarmPushNotifications();
+  assert.equal(button.textContent, "알림 받기");
+  await ctx.toggleFarmPushNotifications();
+  assert.equal(calls.subscribe, 1);
+  assert.equal(button.textContent, "알림 끄기");
+});
+
+test("refusing the permission prompt updates the settings without registering a device", async () => {
+  const { ctx, button, status, calls } = setupPushSettings({ denyPrompt: true });
+  await ctx.refreshPushNotificationSettingsUI();
+  await ctx.toggleFarmPushNotifications();
+  assert.equal(calls.rpc.length, 0);
+  assert.equal(button.textContent, "권한 다시 확인");
+  assert.match(status.textContent, /차단됨/);
+});
+
+test("an inactive service worker can be retried and an unsupported device cannot request permission", async () => {
+  const { ctx, button, registration, calls } = setupPushSettings({ active: false });
+  await ctx.refreshPushNotificationSettingsUI();
+  assert.equal(button.disabled, false);
+  assert.equal(button.textContent, "다시 확인");
+  registration.active = {};
+  await ctx.toggleFarmPushNotifications();
+  assert.equal(button.textContent, "알림 받기");
+  await ctx.toggleFarmPushNotifications();
+  assert.equal(calls.subscribe, 1);
+
+  const unsupported = setupPushSettings({ supported: false });
+  await unsupported.ctx.refreshPushNotificationSettingsUI();
+  assert.equal(unsupported.button.disabled, true);
+  await unsupported.ctx.toggleFarmPushNotifications();
+  assert.equal(unsupported.calls.subscribe, 0);
+});
+
+test("a failed server registration removes the new browser subscription so enabling can be retried", async () => {
+  const { ctx, button, calls } = setupPushSettings({ saveFails: true });
+  await ctx.refreshPushNotificationSettingsUI();
+  await ctx.toggleFarmPushNotifications();
+  assert.equal(calls.unsubscribe, 1);
+  assert.equal(button.textContent, "알림 받기");
+  assert.equal(button.disabled, false);
+});

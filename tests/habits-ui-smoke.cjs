@@ -255,8 +255,12 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   if (process.env.HABIT_FOCUS_ONLY) return;
   for (const width of [1440, 768, 656, 390, 320]) {
     await call("Emulation.setDeviceMetricsOverride", { width, height: 1000, deviceScaleFactor: 1, mobile: false });
-    for (const page of ["tasks", "habits", "focus", "farm", "today", "habits"]) {
-      await call("Runtime.evaluate", { expression: `document.querySelector('[data-page="${page}"]').click()` });
+    const navCount = await evaluateHabit("[...document.querySelectorAll('.main-nav .nav-item')].filter(item => getComputedStyle(item).display !== 'none').length");
+    assert.equal(navCount, width <= 700 ? 5 : 4, `${width}px consolidated main menu`);
+    for (const page of ["today", "calendar", "tasks", "habits", "books", "focus", "farm", "today", "habits"]) {
+      const parent = { calendar: "today", tasks: "today", books: "habits" }[page] || page;
+      const menu = parent === page ? ".main-nav" : ".page-subnav:not([hidden])";
+      await call("Runtime.evaluate", { expression: `document.querySelector('${menu} [data-page="${page}"]').click()` });
       let active;
       for (let i = 0; i < 20; i++) {
         const result = await call("Runtime.evaluate", { expression: 'document.querySelector(".page-view.active")?.dataset.view' });
@@ -265,6 +269,22 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         await pause(25);
       }
       assert.equal(active, page, `${width}px menu ${page}: ${exceptions.join("\n")}`);
+      assert.equal(await evaluateHabit("document.querySelector('.main-nav [data-page].active').dataset.page"), parent);
+      const tabs = await evaluateHabit(`(() => {
+        const nav = document.querySelector('.page-subnav:not([hidden])');
+        if (!nav) return null;
+        const bounds = nav.getBoundingClientRect();
+        const theme = document.querySelector('#themeToggle').getBoundingClientRect();
+        return {
+          selected: nav.querySelector('[aria-current="page"]').dataset.page,
+          fits: [...nav.children].every(link => {
+            const rect = link.getBoundingClientRect();
+            return rect.right <= bounds.right + 1 && rect.left >= bounds.left - 1;
+          }),
+          themeClear: innerWidth > 700 || bounds.right <= theme.left + 1
+        };
+      })()`);
+      assert.deepEqual(tabs, ["focus", "farm"].includes(page) ? null : { selected: page, fits: true, themeClear: true });
       if (["tasks", "habits", "focus", "farm"].includes(page)) {
         const heading = await call("Runtime.evaluate", { returnByValue: true, expression: `(() => {
           const view = document.querySelector('#${page}Page');
